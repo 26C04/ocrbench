@@ -181,82 +181,21 @@ graph TD
 並行開発の目安: T02・T03 は T01 直後から並行可。T05・T06、および T09・T10・T11・T13 はそれぞれ並行可。
 T12 が最大の合流点。
 
-## Phase 4: ADR-0002 two-layer redesign (T19–T25)
-
-[ADR-0002](../adr/0002-two-layer-edi-field-benchmark.md) (Proposed) revises ADR-0001 for
-Prof. Sato's two-layer design (OCR → local LLM) and the 4 EDI fields. For T19 onward,
-include ADR-0002 alongside ADR-0001 in the context; where they disagree, ADR-0002 wins.
-These tasks add to the existing code. Existing features (Selection split, prompt loop)
-stay and their tests keep passing.
-
-| ID | Task | Depends on | ADR-0002 |
-|---|---|---|---|
-| [T19](T19-adr-0002-docs.md) | ADR-0002 and project documentation | T18 | all |
-| [T20](T20-edi-field-schema.md) | EDI field schema and normalization | T19 | §2 |
-| [T21](T21-pipeline-interface.md) | Pipeline interface and adapters | T20 | §1 |
-| [T22](T22-ocr-engines.md) | Layer 1 OCR engines (Tesseract, PaddleOCR, Qwen-VL, Mistral) | T21 | §1, §6, §8 |
-| [T23](T23-field-metrics.md) | Field metrics and layer attribution | T20 | §4, §5, §7 |
-| [T24](T24-runner-cli-reports.md) | Runner, CLI, and reports for pipelines | T21, T22, T23 | §1, §3, §4 |
-| [T25](T25-synthetic-dry-run.md) | Synthetic dry run | T24 | §1, §3 |
-
-```mermaid
-graph TD
-  T18[T18 smoke/docs] --> T19[T19 ADR-0002]
-  T19 --> T20[T20 EDI fields]
-  T20 --> T21[T21 pipelines]
-  T20 --> T23[T23 field metrics]
-  T21 --> T22[T22 OCR engines]
-  T21 --> T24[T24 runner/CLI]
-  T22 --> T24
-  T23 --> T24
-  T24 --> T25[T25 synthetic dry run]
-```
-
-Human tasks for ADR-0002:
-
-| ID | Task | Needs | Content |
-|---|---|---|---|
-| H6 | Real-data benchmark | T25, Kimura's 30–50 sheets | Build the manifest, write ground truth (final split checked by a second person), tune on dev only, tag the code, run the final split once per candidate, write the report |
-| H7 | Mistral OCR run | H6, Kimura's written cloud approval | Record the approval in `docs/`, run A4 on the same frozen final split, apply the ADR-0002 §7 decision rule |
-| H8 | Settle open decision D1 | EDI credentials | Check whether the hWAO 手配番号 search needs the `-2025` suffix; update ADR-0002 and T20 |
-
 ## 運用タスク（Codex 対象外・人間が実施）
 
-### 担当と役割
-
-| メンバー | 役割 | 担当範囲 |
-|---|---|---|
-| リーダー | 進捗・スケジュール管理 | 全体進行、H2 の GT 作成分担、Fuke ↔ Roma 間の受け渡し確認 |
-| Fuke | システム改善 | コード修正、H4 のモデル選定・プロンプト改善ループ。**Development / Selection データのみ扱い、Final test には触れない** |
-| Roma | 実機検証・Final test 管理 | H1 の手順書再現確認、H2 の Final GT 独立照合、H3 の隔離環境管理、H4 の実機実行・計測、H5 の Final 実行 |
-| Anu-Ujin | 発表資料作成 | H5 の研究発表資料。背景・手法・評価設計（ADR §4, §8, §9）は H4 を待たずに先行着手 |
-
-分担の根拠:
-
-- Final test の正解 JSON は作成者とは別の人が原本照合する（ADR §4）。照合は Roma が担当する。
-- プロンプト改善を行う Fuke が Final test に触れると評価汚染になる（ADR §5）。
-  Final 用 Windows ユーザーの管理と Final 実行は Roma だけが行う。
-- 手順書の不備は実装者以外が手順どおりに再現して初めて見つかる。H1 は Roma が
-  `docs/windows-setup.md` だけを見て実施し、詰まった箇所を Fuke が修正する。
-
-### タスク一覧
-
-| ID | タスク | 担当 | ADR 参照 | 前提 | 内容 |
-|---|---|---|---|---|---|
-| H1 | Windows 実機セットアップと smoke test | Roma（手順書修正: Fuke） | §6, Impl. Order 2 | T18 | `docs/windows-setup.md` に従い uv / Ollama / モデル 5 種を導入し、`ocrbench smoke` で 1 モデル・1 帳票を確認。Ollama バージョンと各モデル digest を記録 |
-| H2 | データ収集・正解作成・分割確定 | 全員（GT 作成）/ Roma（Final 照合） | §4, Impl. Order 3 | T11, T17 | 異なる原本 100 件（スキャン 50 / 写真 50）を `OCRBENCH_DATA_DIR` / `OCRBENCH_FINAL_DIR` へ配置。GT JSON を作成し、Final test 分は作成者と別の人が原本照合。`ocrbench dataset build-manifest` → `validate --strict-counts` → `fingerprint` で固定 |
-| H3 | Final test の OS レベル隔離 | Roma | §5 | T16 | `docs/isolation-windows.md` に従い、別 Windows ユーザーと NTFS ACL で `OCRBENCH_FINAL_DIR` を隔離。チェックリストで検証 |
-| H4 | 5 モデル一次評価と上位 2 モデル選定、プロンプト自動改善ループ | Fuke（改善）/ Roma（実行・計測） | §8-1〜5, Impl. Order 4–5 | H1, H2 | 共通初期プロンプトで Development 40 件 × 5 モデルを `ocrbench run`。精度と 30 秒制約で上位 2 モデルを選び、エージェントに CLI（`export-summary` / `prompt add` / `select`）だけを使わせて最大 10 候補を改善。Selection 20 件は一括実行し `pick-best` で盲検選定 |
-| H5 | Final test 実行と研究発表レポート | Roma（Final 実行）/ Anu-Ujin（資料） | §8-6, §9, §10, Impl. Order 6–7 | H3, H4 | 隔離環境で Final 40 件 × 3 回実行（第 1 回が主精度）。`ocrbench report` / `compare-runs` で集計し、`analysis.md` の考察と合わせて研究発表資料を作成 |
+| ID | タスク | ADR 参照 | 前提 | 内容 |
+|---|---|---|---|---|
+| H1 | Windows 実機セットアップと smoke test | §6, Impl. Order 2 | T18 | `docs/windows-setup.md` に従い uv / Ollama / モデル 5 種を導入し、`ocrbench smoke` で 1 モデル・1 帳票を確認。Ollama バージョンと各モデル digest を記録 |
+| H2 | データ収集・正解作成・分割確定 | §4, Impl. Order 3 | T11, T17 | 異なる原本 100 件（スキャン 50 / 写真 50）を `OCRBENCH_DATA_DIR` / `OCRBENCH_FINAL_DIR` へ配置。GT JSON を作成し、Final test 分は作成者と別の人が原本照合。`ocrbench dataset build-manifest` → `validate --strict-counts` → `fingerprint` で固定 |
+| H3 | Final test の OS レベル隔離 | §5 | T16 | `docs/isolation-windows.md` に従い、別 Windows ユーザーと NTFS ACL で `OCRBENCH_FINAL_DIR` を隔離。チェックリストで検証 |
+| H4 | 5 モデル一次評価と上位 2 モデル選定、プロンプト自動改善ループ | §8-1〜5, Impl. Order 4–5 | H1, H2 | 共通初期プロンプトで Development 40 件 × 5 モデルを `ocrbench run`。精度と 30 秒制約で上位 2 モデルを選び、エージェントに CLI（`export-summary` / `prompt add` / `select`）だけを使わせて最大 10 候補を改善。Selection 20 件は一括実行し `pick-best` で盲検選定 |
+| H5 | Final test 実行と研究発表レポート | §8-6, §9, §10, Impl. Order 6–7 | H3, H4 | 隔離環境で Final 40 件 × 3 回実行（第 1 回が主精度）。`ocrbench report` / `compare-runs` で集計し、`analysis.md` の考察と合わせて研究発表資料を作成 |
 
 ## 進捗管理
 
 PR がマージされたらチェックする。
 
-- [x] T01 / - [x] T02 / - [x] T03 / - [x] T04 / - [x] T05 / - [x] T06
-- [x] T07 / - [x] T08 / - [x] T09 / - [x] T10 / - [x] T11 / - [x] T12
-- [x] T13 / - [x] T14 / - [x] T15 / - [x] T16 / - [x] T17 / - [x] T18
-- [ ] T19 / - [ ] T20 / - [ ] T21 / - [ ] T22 / - [ ] T23 / - [ ] T24 / - [ ] T25
-- [ ] H1 / - [ ] H2 / - [ ] H3 / - [ ] H4 / - [ ] H5 / - [ ] H6 / - [ ] H7 / - [ ] H8
-
-T01–T18 の状態はタグ `v0.1-vlm-benchmark` に保存されている。
+- [ ] T01 / - [ ] T02 / - [ ] T03 / - [ ] T04 / - [ ] T05 / - [ ] T06
+- [ ] T07 / - [ ] T08 / - [ ] T09 / - [ ] T10 / - [ ] T11 / - [ ] T12
+- [ ] T13 / - [ ] T14 / - [ ] T15 / - [ ] T16 / - [ ] T17 / - [ ] T18
+- [ ] H1 / - [ ] H2 / - [ ] H3 / - [ ] H4 / - [ ] H5
