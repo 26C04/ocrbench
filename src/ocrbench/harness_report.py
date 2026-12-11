@@ -53,6 +53,18 @@ def harness_slip(record: dict[str, Any], *, source: str, page: int = 1) -> dict[
     }
 
 
+def unread_slip(source: str, *, reason: str, page: int = 1) -> dict[str, Any]:
+    """A page the pipeline could not read at all (an error): on hold for a person."""
+    return {
+        "source": source,
+        "page": page,
+        "pages": [page],
+        "status": "needs_review",
+        "review_reasons": [f"not read: {reason}"],
+        "edi": dict(_EMPTY_KEYS),
+    }
+
+
 def harness_report(
     slips: list[dict[str, Any]], *, pipeline_id: str, now: datetime | None = None
 ) -> dict[str, Any]:
@@ -67,4 +79,4 @@ def harness_report(
     }
 
 
-__all__ = ["HARNESS_FORM", "harness_report", "harness_slip"]
+__all__ = ["HARNESS_FORM", "harness_report", "harness_slip", "unread_slip"]
