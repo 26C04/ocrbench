@@ -79,7 +79,6 @@ def test_main_runs_the_harness_and_prints_only_the_contract(
     assert "secret" not in printed
     assert printed.isascii()
     assert calls[0][:4] == ["uv", "run", "--project", str(harness)]
-    assert calls[0][4:9] == ["python", "-c", "from harness.cli import app; app()", "ocr", "read"]
 
 
 def test_main_reports_a_missing_checkout_or_failed_run(

@@ -33,7 +33,6 @@ SITE_CUSTOMER_NAMES: dict[str, str] = {"hwao_nmtj": "Nidecマシンツール株�
 """Canonical printed name per harness site id, as in ocrbench's customer table."""
 
 _REVIEW_EXIT_CODE = 10
-_HARNESS_CLI = "from harness.cli import app; app()"
 _VIEW_ORDER = ("header", "verify", "row")
 
 
@@ -98,18 +97,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     with tempfile.TemporaryDirectory(prefix="ocrbench-c-") as directory:
         out = Path(directory) / "report.json"
-        # Through python: App Control on the lab PC blocks the generated harness.exe.
-        command = [
-            "uv",
-            "run",
-            "--project",
-            str(harness),
-            "python",
-            "-c",
-            _HARNESS_CLI,
-            "ocr",
-            "read",
-        ]
+        command = ["uv", "run", "--project", str(harness), "harness", "ocr", "read"]
         command += [
             str(arguments.image.resolve()),
             "--out",
