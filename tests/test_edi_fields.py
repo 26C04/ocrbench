@@ -189,6 +189,8 @@ def test_format_problems_accepts_the_printed_nidec_formats() -> None:
     assert format_problems(_fields(order_no="000001-2026")) == []
     assert format_problems(_fields(order_no="000001")) == []
     assert format_problems(_fields(part_no=" HR000000001 ")) == []
+    assert format_problems(_fields(part_no="123A456789")) == []  # other printed shapes (synthetic)
+    assert format_problems(_fields(part_no="HX123456789/01")) == []
     assert format_problems(_fields(part_no=None, order_no=None)) == []
     assert format_problems(_fields(customer=None)) == []
 
@@ -197,7 +199,8 @@ def test_format_problems_accepts_the_printed_nidec_formats() -> None:
     ("fields", "problem"),
     [
         (_fields(part_no="COLLAR"), "part_no does not have the hwao_nmtj format"),
-        (_fields(part_no="H0000000001"), "part_no does not have the hwao_nmtj format"),
+        (_fields(part_no="HR00000 0001"), "part_no does not have the hwao_nmtj format"),
+        (_fields(part_no="HR1"), "part_no does not have the hwao_nmtj format"),
         (_fields(order_no="1224272"), "order_no does not have the hwao_nmtj format"),
         (_fields(order_no="000001+2026"), "order_no does not have the hwao_nmtj format"),
         (_fields(customer="Nidecモーター株式会社"), "customer does not match any known EDI site"),

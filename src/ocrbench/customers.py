@@ -17,7 +17,7 @@ from difflib import SequenceMatcher
 from types import MappingProxyType
 from typing import Final
 
-CUSTOMER_TABLE_VERSION: Final[int] = 2
+CUSTOMER_TABLE_VERSION: Final[int] = 3
 
 _CUSTOMER_SITES: Final[dict[str, str]] = {
     "Nidecマシンツール株式会社": "hwao_nmtj",
@@ -53,8 +53,13 @@ SITE_FORMATS: Final[Mapping[str, Mapping[str, re.Pattern[str]]]] = MappingProxyT
     {
         "hwao_nmtj": MappingProxyType(
             {
-                # Two capital letters and 9 digits, e.g. HR000000000.
-                "part_no": re.compile(r"[A-Z]{2}[0-9]{9}"),
+                # Letters and digits with at least one digit (4-25 characters, "-" "." "/" inside),
+                # as the harness reader accepts. Version 2 allowed only two capital letters and 9
+                # digits (HR000000000): every sheet in the benchmark looked like that, but real
+                # Nidec sheets also print other shapes. A part name read from the wrong box (no
+                # digit) still goes to review, and the harness checks the part number against
+                # the EDI row before it registers anything.
+                "part_no": re.compile(r"(?=[^0-9]*[0-9])[A-Z0-9][A-Z0-9\-./]{3,24}"),
                 # 6 digits, optionally followed by the printed -YYYY (open decision D1).
                 "order_no": re.compile(r"[0-9]{6}(?:-[0-9]{4})?"),
             }
